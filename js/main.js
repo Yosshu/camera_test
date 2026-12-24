@@ -71,10 +71,22 @@ function setState(next) {
   updateCameraInfo();
 }
 
+// detail は文章、または場合ごとの案内（{ label, text } の配列）
 function showMessage({ title, detail }, kind = 'error') {
   elements.message.dataset.kind = kind;
   elements.messageTitle.textContent = title;
-  elements.messageDetail.textContent = detail;
+  if (Array.isArray(detail)) {
+    elements.messageDetail.replaceChildren(...detail.map(({ label, text }) => {
+      const line = document.createElement('span');
+      line.className = 'message-case';
+      const heading = document.createElement('strong');
+      heading.textContent = label;
+      line.append(heading, text);
+      return line;
+    }));
+  } else {
+    elements.messageDetail.textContent = detail;
+  }
   elements.message.hidden = false;
 }
 

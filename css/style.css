@@ -458,6 +458,14 @@ select:disabled {
   margin: 4px 0 0;
 }
 
+.message-case {
+  display: block;
+}
+
+.message-case + .message-case {
+  margin-top: 4px;
+}
+
 /* カメラ情報 */
 
 .info-table {
