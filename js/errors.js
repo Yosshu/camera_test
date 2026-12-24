@@ -45,6 +45,21 @@ const MESSAGES = {
   },
 };
 
+// Firefox が RealSense を開けないときは、ほかのアプリの使用中と同じエラーになる。
+// 名前から RealSense だと分かるとは限らないので、両方の場合を並べて案内する。
+const FIREFOX_REALSENSE = {
+  linux: 'Linux の Firefox では映りません。Chrome か Chromium でこのページを開いてください。',
+  windows: '名前の最後が「RGB」のカメラを選んでください。深度（Depth）は Firefox では映らないため、Chrome か Edge で開いてください。',
+};
+
+function firefoxPlatform() {
+  const { userAgent } = navigator;
+  if (!userAgent.includes('Firefox/') || userAgent.includes('Android')) return null;
+  if (userAgent.includes('Linux')) return 'linux';
+  if (userAgent.includes('Windows')) return 'windows';
+  return null;
+}
+
 // 古いブラウザが使っていた名前
 const ALIASES = {
   PermissionDeniedError: 'NotAllowedError',
@@ -65,6 +80,20 @@ export function describeError(error) {
     return {
       title: 'このカメラでは縮小・切り抜きの禁止を指定できません',
       detail: '「ブラウザによる縮小・切り抜きをしない」をオフにしてお試しください。',
+    };
+  }
+  const platform = firefoxPlatform();
+  // Firefox は、カメラを開いた後に映像を始められなかったとき AbortError を返す
+  if (platform && (name === 'NotReadableError' || name === 'AbortError')) {
+    return {
+      title: MESSAGES.NotReadableError.title,
+      detail: [
+        { label: 'RealSense の場合：', text: FIREFOX_REALSENSE[platform] },
+        {
+          label: 'ほかのカメラの場合：',
+          text: 'ほかのアプリや別のタブがカメラを使っていれば、終了してからもう一度お試しください。カメラを挿し直すと直ることもあります。',
+        },
+      ],
     };
   }
   return MESSAGES[name] ?? {

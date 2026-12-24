@@ -39,7 +39,49 @@ test('ほかのアプリが使用中のときは、そのことを案内する',
 
   await expect(page.getByRole('alert')).toContainText('カメラを起動できません');
   await expect(page.getByRole('alert')).toContainText('ほかのアプリ');
+  await expect(page.getByRole('alert')).not.toContainText('RealSense');
 });
+
+const FIREFOX_CASES = [
+  {
+    name: 'Linux',
+    userAgent: 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0',
+    realsense: 'RealSense の場合：Linux の Firefox では映りません。Chrome か Chromium で',
+  },
+  {
+    name: 'Windows',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
+    realsense: 'RealSense の場合：名前の最後が「RGB」のカメラを選んでください。',
+  },
+];
+
+for (const { name, userAgent, realsense } of FIREFOX_CASES) {
+  test.describe(`${name} の Firefox`, () => {
+    test.use({ userAgent });
+
+    for (const errorName of ['NotReadableError', 'AbortError']) {
+      test(`${errorName} でカメラを開けなければ、RealSense の場合の対処も案内する`, async ({ page }) => {
+        await failGetUserMedia(page, errorName);
+        await page.goto('./');
+        await expect(page.getByRole('alert')).toBeHidden();
+        await page.getByRole('button', { name: 'カメラを開始' }).click();
+
+        await expect(page.getByRole('alert')).toContainText('カメラを起動できません');
+        await expect(page.getByRole('alert')).toContainText(realsense);
+        await expect(page.getByRole('alert')).toContainText('ほかのカメラの場合：');
+      });
+    }
+
+    test('許可されなかったときの案内は変えない', async ({ page }) => {
+      await failGetUserMedia(page, 'NotAllowedError');
+      await page.goto('./');
+      await page.getByRole('button', { name: 'カメラを開始' }).click();
+
+      await expect(page.getByRole('alert')).toContainText('カメラの使用が許可されていません');
+      await expect(page.getByRole('alert')).not.toContainText('RealSense');
+    });
+  });
+}
 
 test('カメラ API がないブラウザでは、開始できないことを案内する', async ({ page }) => {
   await page.addInitScript(() => {

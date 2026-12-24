@@ -118,7 +118,9 @@ function parseRule(line, listName) {
 
   let pattern = line;
   let options = '';
-  const regexWithOptions = line.startsWith('/') && line.match(/^(\/.*\/)\$([^/]*)$/);
+  // 正規表現のルール。ipaddress=/…/ のように、指定の側にも / や $ が入ることがあるので、
+  // 「/$」の後に指定の名前が続く最初の場所で分ける
+  const regexWithOptions = line.match(/^(\/.+?\/)\$(~?[a-z0-9-]+(?:[=,].*)?)$/);
   if (regexWithOptions) {
     [, pattern, options] = regexWithOptions;
   } else if (!(line.startsWith('/') && line.endsWith('/')) && line.includes('$')) {
@@ -128,7 +130,7 @@ function parseRule(line, listName) {
   }
   if (pattern === '' || pattern === '*') return null;
 
-  const rule = { raw: line, listName, exception, types: new Set(), notTypes: new Set(), domains: [], notDomains: [], party: null, matchCase: false };
+  const rule = { raw: line, listName, exception, types: new Set(), notTypes: new Set(), domains: [], notDomains: [], to: [], notTo: [], party: null, matchCase: false };
   for (const option of options.split(',').map((text) => text.trim()).filter(Boolean)) {
     const negated = option.startsWith('~');
     const [rawName, value = ''] = (negated ? option.slice(1) : option).split(/=(.*)/s);
@@ -138,6 +140,11 @@ function parseRule(line, listName) {
       for (const domain of value.split('|')) {
         if (domain.startsWith('~')) rule.notDomains.push(domain.slice(1));
         else rule.domains.push(domain);
+      }
+    } else if (name === 'to') {
+      for (const domain of value.split('|')) {
+        if (domain.startsWith('~')) rule.notTo.push(domain.slice(1));
+        else rule.to.push(domain);
       }
     } else if (name === 'third-party' || name === '3p' || name === 'strict3p') {
       rule.party = negated ? 'first' : 'third';
@@ -172,6 +179,9 @@ function applies(rule, url, type) {
   if (rule.party === 'third') return false;
   if (rule.domains.length > 0 && !rule.domains.some((domain) => hostMatches(PAGE_HOST, domain))) return false;
   if (rule.notDomains.some((domain) => hostMatches(PAGE_HOST, domain))) return false;
+  // to= は読み込み先のドメインの指定。公開するファイルの読み込み先はページと同じ
+  if (rule.to.length > 0 && !rule.to.some((domain) => hostMatches(PAGE_HOST, domain))) return false;
+  if (rule.notTo.some((domain) => hostMatches(PAGE_HOST, domain))) return false;
   return rule.regexp.test(url);
 }
 
